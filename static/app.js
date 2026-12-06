@@ -607,36 +607,7 @@
           .join("")
       : `<div class="empty-state">No expenses recorded for ${fmtMonth(view_month)}.</div>`;
 
-    const pendingHtml =
-      role === "admin" && pending_claims.length
-        ? `
-      <div class="card" style="border:1.5px solid #93c5fd;background:#eff6ff;">
-        <div class="card-header" style="margin-bottom:8px;">
-          <h3 class="card-title" style="color:#1d4ed8;">Pending Approvals (${pending_claims.length})</h3>
-        </div>
-        <div class="list-stack">
-          ${pending_claims
-            .map(
-              (c) => `
-            <div class="list-item" style="background:#fff;">
-              <div class="list-item-main">
-                <span class="list-item-title">Flat ${esc(c.flat_number)} • ${fmtINR(c.amount)} (${esc(c.mode)})</span>
-                <span class="list-item-sub">${esc(c.paid_at)} • ${esc(c.paid_by_role)}${c.note ? ` • ${esc(c.note)}` : ""}</span>
-              </div>
-              <div class="list-item-right">
-                <button class="btn btn-sm btn-primary approve-claim-btn" data-cid="${c.id}">✓</button>
-                <button class="btn btn-sm btn-danger reject-claim-btn" data-cid="${c.id}">✕</button>
-              </div>
-            </div>
-          `
-            )
-            .join("")}
-        </div>
-      </div>`
-        : "";
-
     container.innerHTML = `
-      ${pendingHtml}
       <div class="card">
         <div class="card-header">
           <div>
@@ -662,26 +633,6 @@
             showToast(err.message);
           }
         });
-      });
-    } else {
-      $("claim-form").addEventListener("submit", async (e) => {
-        e.preventDefault();
-        try {
-          await api("/api/claims", {
-            method: "POST",
-            body: JSON.stringify({
-              flat_id: flat.id,
-              amount: Number($("cl-amt").value),
-              mode: $("cl-mode").value,
-              note: $("cl-note").value,
-            }),
-          });
-          closeModal();
-          showToast("Submitted for Admin approval!");
-          await loadState();
-        } catch (err) {
-          showToast(err.message);
-        }
       });
     }
   }
@@ -774,36 +725,7 @@
           .join("")
       : `<div class="empty-state">No special collections yet (e.g. Painting, Motor Repair).</div>`;
 
-    const pendingHtml =
-      role === "admin" && pending_claims.length
-        ? `
-      <div class="card" style="border:1.5px solid #93c5fd;background:#eff6ff;">
-        <div class="card-header" style="margin-bottom:8px;">
-          <h3 class="card-title" style="color:#1d4ed8;">Pending Approvals (${pending_claims.length})</h3>
-        </div>
-        <div class="list-stack">
-          ${pending_claims
-            .map(
-              (c) => `
-            <div class="list-item" style="background:#fff;">
-              <div class="list-item-main">
-                <span class="list-item-title">Flat ${esc(c.flat_number)} • ${fmtINR(c.amount)} (${esc(c.mode)})</span>
-                <span class="list-item-sub">${esc(c.paid_at)} • ${esc(c.paid_by_role)}${c.note ? ` • ${esc(c.note)}` : ""}</span>
-              </div>
-              <div class="list-item-right">
-                <button class="btn btn-sm btn-primary approve-claim-btn" data-cid="${c.id}">✓</button>
-                <button class="btn btn-sm btn-danger reject-claim-btn" data-cid="${c.id}">✕</button>
-              </div>
-            </div>
-          `
-            )
-            .join("")}
-        </div>
-      </div>`
-        : "";
-
     container.innerHTML = `
-      ${pendingHtml}
       <div class="card">
         <div class="card-header">
           <h3 class="card-title">Special / Ad-hoc Drives</h3>
@@ -1017,36 +939,7 @@
           .join("")
       : `<div class="empty-state">No corpus transactions yet.</div>`;
 
-    const pendingHtml =
-      role === "admin" && pending_claims.length
-        ? `
-      <div class="card" style="border:1.5px solid #93c5fd;background:#eff6ff;">
-        <div class="card-header" style="margin-bottom:8px;">
-          <h3 class="card-title" style="color:#1d4ed8;">Pending Approvals (${pending_claims.length})</h3>
-        </div>
-        <div class="list-stack">
-          ${pending_claims
-            .map(
-              (c) => `
-            <div class="list-item" style="background:#fff;">
-              <div class="list-item-main">
-                <span class="list-item-title">Flat ${esc(c.flat_number)} • ${fmtINR(c.amount)} (${esc(c.mode)})</span>
-                <span class="list-item-sub">${esc(c.paid_at)} • ${esc(c.paid_by_role)}${c.note ? ` • ${esc(c.note)}` : ""}</span>
-              </div>
-              <div class="list-item-right">
-                <button class="btn btn-sm btn-primary approve-claim-btn" data-cid="${c.id}">✓</button>
-                <button class="btn btn-sm btn-danger reject-claim-btn" data-cid="${c.id}">✕</button>
-              </div>
-            </div>
-          `
-            )
-            .join("")}
-        </div>
-      </div>`
-        : "";
-
     container.innerHTML = `
-      ${pendingHtml}
       <div class="card">
         <div class="passbook-hero">
           <div>
