@@ -1368,5 +1368,45 @@
     navigator.serviceWorker.register("/sw.js").catch(() => {});
   }
 
+  let deferredInstallPrompt = null;
+  const installBtn = $("install-auth-btn");
+  const isStandalone =
+    window.matchMedia("(display-mode: standalone)").matches || window.navigator.standalone === true;
+  const isIOS = /iPad|iPhone|iPod/.test(navigator.userAgent) && !window.MSStream;
+
+  if (!isStandalone && isIOS && installBtn) {
+    installBtn.classList.remove("hidden");
+  }
+
+  window.addEventListener("beforeinstallprompt", (e) => {
+    e.preventDefault();
+    deferredInstallPrompt = e;
+    if (installBtn && !isStandalone) {
+      installBtn.classList.remove("hidden");
+    }
+  });
+
+  if (installBtn) {
+    installBtn.addEventListener("click", async () => {
+      if (deferredInstallPrompt) {
+        deferredInstallPrompt.prompt();
+        const choice = await deferredInstallPrompt.userChoice;
+        if (choice.outcome === "accepted") {
+          installBtn.classList.add("hidden");
+        }
+        deferredInstallPrompt = null;
+      } else if (isIOS) {
+        showToast("Tap Share (□↑) → Add to Home Screen");
+      } else {
+        showToast("Open browser menu (⋮) → Add to Home screen");
+      }
+    });
+  }
+
+  window.addEventListener("appinstalled", () => {
+    if (installBtn) installBtn.classList.add("hidden");
+    deferredInstallPrompt = null;
+  });
+
   init();
 })();
