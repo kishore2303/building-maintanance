@@ -120,7 +120,7 @@
     const badge = $("role-badge");
     badge.className = `role-badge ${role}`;
     badge.textContent =
-      role === "admin" ? "Admin (Edit)" : role === "owner" ? "Owner View" : "Tenant View";
+      role === "admin" ? "Admin" : role === "owner" ? "Owner View" : "Tenant View";
 
     // Corpus tab ONLY for owner & admin
     if (role === "owner" || role === "admin") {
