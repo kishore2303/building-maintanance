@@ -473,9 +473,9 @@ def build_state(role: str, selected_month: str | None = None) -> dict:
             }
         )
 
-    # Corpus (ONLY for owner or admin)
+    # Corpus (ONLY for admin)
     corpus_data = None
-    if role in ("owner", "admin"):
+    if role == "admin":
         inflows = [
             dict(r)
             for r in conn.execute(

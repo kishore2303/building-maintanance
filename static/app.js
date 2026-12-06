@@ -143,8 +143,8 @@
     badge.textContent =
       role === "admin" ? "Admin" : role === "owner" ? "Owner View" : "Tenant View";
 
-    // Corpus tab ONLY for owner & admin
-    if (role === "owner" || role === "admin") {
+    // Corpus tab ONLY for admin
+    if (role === "admin") {
       $("nav-corpus").classList.remove("hidden");
     } else {
       $("nav-corpus").classList.add("hidden");
@@ -978,11 +978,11 @@
     }
   }
 
-  // TAB 4: CORPUS & SETTINGS (OWNERS & ADMIN ONLY)
+  // TAB 4: CORPUS & SETTINGS (ADMIN ONLY)
   function renderCorpusTab(container) {
     const { corpus, role } = state.data;
-    if (!corpus) return;
-    const isAdmin = role === "admin";
+    if (!corpus || role !== "admin") return;
+    const isAdmin = true;
 
     const ledgerItems = [
       ...corpus.inflows.map((i) => ({
@@ -1021,7 +1021,7 @@
       <div class="card">
         <div class="passbook-hero">
           <div>
-            <div class="passbook-label">Corpus Fund Balance (Owners Only)</div>
+            <div class="passbook-label">Corpus Fund Balance (Admin Only)</div>
             <div class="passbook-balance">${fmtINR(corpus.current_balance)}</div>
           </div>
           <span class="badge owners">🔒 Private</span>
@@ -1125,7 +1125,7 @@
           <input id="p-tenant" type="text" value="${esc(settings.tenant_pin)}" required />
         </div>
         <div class="form-group">
-          <label>Owner Passcode (sees Corpus)</label>
+          <label>Owner Passcode (sees Owner Drives)</label>
           <input id="p-owner" type="text" value="${esc(settings.owner_pin)}" required />
         </div>
         <div class="form-group">
