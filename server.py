@@ -950,25 +950,75 @@ class AppHandler(BaseHTTPRequestHandler):
                     str(body["admin_pin"]).strip(),
                 ),
             )
-            for item in body.get("flats", []):
-                cur.execute(
-                    """
-                    UPDATE flats
-                    SET flat_number = ?, occupancy_type = ?, owner_name = ?, tenant_name = ?, opening_due_amount = ?
-                    WHERE id = ?
-                    """,
-                    (
-                        item["flat_number"].strip(),
-                        item["occupancy_type"],
-                        item.get("owner_name", "").strip(),
-                        item.get("tenant_name", "").strip(),
-                        int(item.get("opening_due_amount", 0)),
-                        int(item["id"]),
-                    ),
-                )
+            for idx, item in enumerate(body.get("flats", []), start=1):
+                if item.get("id"):
+                    cur.execute(
+                        """
+                        UPDATE flats
+                        SET flat_number = ?, occupancy_type = ?, owner_name = ?, tenant_name = ?, opening_due_amount = ?, sort_order = ?
+                        WHERE id = ?
+                        """,
+                        (
+                            item["flat_number"].strip(),
+                            item["occupancy_type"],
+                            item.get("owner_name", "").strip(),
+                            item.get("tenant_name", "").strip(),
+                            int(item.get("opening_due_amount", 0)),
+                            idx,
+                            int(item["id"]),
+                        ),
+                    )
+                else:
+                    cur.execute(
+                        """
+                        INSERT INTO flats (flat_number, occupancy_type, owner_name, tenant_name, opening_due_amount, sort_order)
+                        VALUES (?, ?, ?, ?, ?, ?)
+                        """,
+                        (
+                            item["flat_number"].strip(),
+                            item["occupancy_type"],
+                            item.get("owner_name", "").strip(),
+                            item.get("tenant_name", "").strip(),
+                            int(item.get("opening_due_amount", 0)),
+                            idx,
+                        ),
+                    )
             conn.commit()
             conn.close()
             self._send_json(HTTPStatus.OK, {"ok": True})
+            return
+
+        if path == "/api/flats":
+            if not self._require_role(("admin",)):
+                return
+            flat_number = body.get("flat_number", "").strip()
+            if not flat_number:
+                self._send_json(HTTPStatus.BAD_REQUEST, {"error": "Flat number is required"})
+                return
+            conn = get_db()
+            max_sort = conn.execute("SELECT COALESCE(MAX(sort_order), 0) AS m FROM flats").fetchone()["m"]
+            try:
+                conn.execute(
+                    """
+                    INSERT INTO flats (flat_number, occupancy_type, owner_name, tenant_name, opening_due_amount, sort_order)
+                    VALUES (?, ?, ?, ?, ?, ?)
+                    """,
+                    (
+                        flat_number,
+                        body.get("occupancy_type", "rented"),
+                        body.get("owner_name", "").strip(),
+                        body.get("tenant_name", "").strip(),
+                        int(body.get("opening_due_amount", 0)),
+                        max_sort + 1,
+                    ),
+                )
+                conn.commit()
+            except Exception as exc:
+                conn.close()
+                self._send_json(HTTPStatus.BAD_REQUEST, {"error": str(exc)})
+                return
+            conn.close()
+            self._send_json(HTTPStatus.CREATED, {"ok": True})
             return
 
         self._send_json(HTTPStatus.NOT_FOUND, {"error": "Not found"})
@@ -1078,6 +1128,17 @@ class AppHandler(BaseHTTPRequestHandler):
             eid = int(path.split("/")[3])
             conn = get_db()
             conn.execute("DELETE FROM expenses WHERE id = ?", (eid,))
+            conn.commit()
+            conn.close()
+            self._send_json(HTTPStatus.OK, {"ok": True})
+            return
+
+        if path.startswith("/api/flats/"):
+            if not self._require_role(("admin",)):
+                return
+            fid = int(path.split("/")[3])
+            conn = get_db()
+            conn.execute("DELETE FROM flats WHERE id = ?", (fid,))
             conn.commit()
             conn.close()
             self._send_json(HTTPStatus.OK, {"ok": True})

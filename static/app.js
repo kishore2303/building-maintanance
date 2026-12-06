@@ -274,7 +274,7 @@
 
       <div class="card">
         <div class="card-header">
-          <h3 class="card-title">12 Flats (${paidCount}/12 Clear)</h3>
+          <h3 class="card-title">${flats.length} Flats (${paidCount}/${flats.length} Clear)</h3>
           <div style="display:flex;align-items:center;gap:6px;">
             <button id="sync-now-btn" class="sync-pill" title="Tap to refresh">↻ ${esc(state.lastSyncedAt || "Sync")}</button>
             <button id="share-whatsapp-btn" class="btn btn-sm btn-secondary">📤 Share</button>
@@ -331,7 +331,7 @@
       `🏢 *${settings.building_name} — ${fmtMonth(view_month)}*`,
       `Monthly Maintenance: ${fmtINR(settings.monthly_fee)}/flat`,
       ``,
-      `✅ *Clear (${paid.length}/12):* ${paid.length ? paid.join(", ") : "None"}`,
+      `✅ *Clear (${paid.length}/${flats.length}):* ${paid.length ? paid.join(", ") : "None"}`,
       `⏳ *Pending (${pending.length}):* ${pending.length ? pending.join(", ") : "All clear!"}`,
       ``,
       `💰 *Monthly Fund:*`,
@@ -794,7 +794,7 @@
                     <span class="list-item-title">${esc(d.title)}</span>
                     <span class="badge ${d.visibility}">${d.visibility === "owners" ? "Owners Only" : "All Residents"}</span>
                   </div>
-                  <span class="list-item-sub">${fmtINR(d.amount_per_flat)}/flat • ${paidFlats}/12 paid • Balance ${fmtINR(d.balance)}</span>
+                  <span class="list-item-sub">${fmtINR(d.amount_per_flat)}/flat • ${paidFlats}/${d.flat_statuses.length} paid • Balance ${fmtINR(d.balance)}</span>
                 </div>
                 <span style="font-size:18px;color:var(--text-muted);">›</span>
               </div>
@@ -913,7 +913,7 @@
       </div>
 
       <div style="font-size:13px;font-weight:700;margin-bottom:6px;">
-        12 Flats (${fmtINR(drive.amount_per_flat)}/flat) ${isAdmin ? "• Tap flat to mark paid" : ""}
+        ${drive.flat_statuses.length} Flats (${fmtINR(drive.amount_per_flat)}/flat) ${isAdmin ? "• Tap flat to mark paid" : ""}
       </div>
       <div class="flat-grid" style="margin-bottom:14px;">${grid}</div>
 
@@ -1159,29 +1159,27 @@
 
   function openSetupModal() {
     const { settings, flats } = state.data;
-    const flatRows = flats
-      .map(
-        (f) => `
-      <div class="list-item" style="flex-direction:column;align-items:stretch;gap:6px;" data-setup-flat="${f.id}">
+    const renderFlatRow = (f) => `
+      <div class="list-item" style="flex-direction:column;align-items:stretch;gap:6px;" data-setup-flat="${f.id || 0}">
         <div style="display:flex;gap:8px;align-items:center;">
-          <input class="sf-num" type="text" value="${esc(f.flat_number)}" style="width:70px;padding:6px 8px;border:1px solid var(--border);border-radius:8px;font-weight:700;" />
+          <input class="sf-num" type="text" value="${esc(f.flat_number || "")}" placeholder="Flat #" required style="width:70px;padding:6px 8px;border:1px solid var(--border);border-radius:8px;font-weight:700;" />
           <select class="sf-occ" style="flex:1;padding:6px 8px;border:1px solid var(--border);border-radius:8px;">
             <option value="rented" ${f.occupancy_type === "rented" ? "selected" : ""}>Rented</option>
             <option value="owner" ${f.occupancy_type === "owner" ? "selected" : ""}>Owner</option>
           </select>
-          <input class="sf-due" type="number" min="0" value="${f.opening_due_amount}" placeholder="Due ₹" title="Pre-app due ₹" style="width:86px;padding:6px 8px;border:1px solid var(--border);border-radius:8px;" />
+          <input class="sf-due" type="number" min="0" value="${f.opening_due_amount || 0}" placeholder="Due ₹" title="Pre-app due ₹" style="width:78px;padding:6px 8px;border:1px solid var(--border);border-radius:8px;" />
+          <button type="button" class="btn btn-sm btn-danger remove-flat-btn" title="Remove flat">✕</button>
         </div>
         <div style="display:flex;gap:8px;">
-          <input class="sf-owner" type="text" value="${esc(f.owner_name)}" placeholder="Owner Name" style="flex:1;padding:6px 8px;border:1px solid var(--border);border-radius:8px;" />
-          <input class="sf-tenant" type="text" value="${esc(f.tenant_name)}" placeholder="Tenant Name" style="flex:1;padding:6px 8px;border:1px solid var(--border);border-radius:8px;" />
+          <input class="sf-owner" type="text" value="${esc(f.owner_name || "")}" placeholder="Owner Name" style="flex:1;padding:6px 8px;border:1px solid var(--border);border-radius:8px;" />
+          <input class="sf-tenant" type="text" value="${esc(f.tenant_name || "")}" placeholder="Tenant Name" style="flex:1;padding:6px 8px;border:1px solid var(--border);border-radius:8px;" />
         </div>
       </div>
-    `
-      )
-      .join("");
+    `;
+    const flatRows = flats.map(renderFlatRow).join("");
 
     openModal(
-      "Day-1 Building Setup",
+      "Building Setup",
       `
       <form id="setup-form">
         <div class="form-group">
@@ -1222,17 +1220,54 @@
           <label>Admin PIN</label>
           <input id="su-apin" type="text" value="${esc(settings.admin_pin)}" required />
         </div>
-        <div style="font-size:13px;font-weight:700;margin:8px 0 6px;">12 Flats (Flat #, Type, Opening Due ₹, Names)</div>
-        <div class="list-stack" style="margin-bottom:14px;">${flatRows}</div>
+        <div style="display:flex;justify-content:space-between;align-items:center;margin:8px 0 6px;">
+          <span style="font-size:13px;font-weight:700;">Flats (<span id="setup-flat-count">${flats.length}</span>)</span>
+          <button id="add-flat-row-btn" type="button" class="btn btn-sm btn-secondary">+ Add Flat</button>
+        </div>
+        <div id="setup-flats-list" class="list-stack" style="margin-bottom:14px;">${flatRows}</div>
         <button type="submit" class="btn btn-primary btn-block">Save Building Setup</button>
       </form>
       `
     );
 
+    const bindRemoveButtons = () => {
+      document.querySelectorAll(".remove-flat-btn").forEach((btn) => {
+        btn.onclick = async () => {
+          const row = btn.closest("[data-setup-flat]");
+          const fid = Number(row.dataset.setupFlat);
+          if (fid > 0) {
+            if (!confirm("Remove this flat and its payment history?")) return;
+            try {
+              await api(`/api/flats/${fid}`, { method: "DELETE" });
+              row.remove();
+              $("setup-flat-count").textContent = document.querySelectorAll("[data-setup-flat]").length;
+              showToast("Flat removed");
+            } catch (err) {
+              showToast(err.message);
+            }
+          } else {
+            row.remove();
+            $("setup-flat-count").textContent = document.querySelectorAll("[data-setup-flat]").length;
+          }
+        };
+      });
+    };
+    bindRemoveButtons();
+
+    $("add-flat-row-btn").addEventListener("click", () => {
+      const list = $("setup-flats-list");
+      list.insertAdjacentHTML(
+        "beforeend",
+        renderFlatRow({ id: 0, flat_number: "", occupancy_type: "rented", opening_due_amount: 0, owner_name: "", tenant_name: "" })
+      );
+      $("setup-flat-count").textContent = document.querySelectorAll("[data-setup-flat]").length;
+      bindRemoveButtons();
+    });
+
     $("setup-form").addEventListener("submit", async (e) => {
       e.preventDefault();
       const flatItems = Array.from(document.querySelectorAll("[data-setup-flat]")).map((el) => ({
-        id: Number(el.dataset.setupFlat),
+        id: Number(el.dataset.setupFlat) || null,
         flat_number: el.querySelector(".sf-num").value,
         occupancy_type: el.querySelector(".sf-occ").value,
         opening_due_amount: Number(el.querySelector(".sf-due").value || 0),
