@@ -1161,18 +1161,18 @@
     const { settings, flats } = state.data;
     const renderFlatRow = (f) => `
       <div class="list-item" style="flex-direction:column;align-items:stretch;gap:6px;" data-setup-flat="${f.id || 0}">
-        <div style="display:flex;gap:8px;align-items:center;">
-          <input class="sf-num" type="text" value="${esc(f.flat_number || "")}" placeholder="Flat #" required style="width:70px;padding:6px 8px;border:1px solid var(--border);border-radius:8px;font-weight:700;" />
-          <select class="sf-occ" style="flex:1;padding:6px 8px;border:1px solid var(--border);border-radius:8px;">
+        <div style="display:flex;gap:6px;align-items:center;">
+          <input class="sf-num" type="text" value="${esc(f.flat_number || "")}" placeholder="Flat #" required style="width:62px;min-width:0;padding:6px 8px;border:1px solid var(--border);border-radius:8px;font-weight:700;" />
+          <select class="sf-occ" style="flex:1;min-width:0;padding:6px 6px;border:1px solid var(--border);border-radius:8px;">
             <option value="rented" ${f.occupancy_type === "rented" ? "selected" : ""}>Rented</option>
             <option value="owner" ${f.occupancy_type === "owner" ? "selected" : ""}>Owner</option>
           </select>
-          <input class="sf-due" type="number" min="0" value="${f.opening_due_amount || 0}" placeholder="Due ₹" title="Pre-app due ₹" style="width:78px;padding:6px 8px;border:1px solid var(--border);border-radius:8px;" />
+          <input class="sf-due" type="number" min="0" value="${f.opening_due_amount || 0}" placeholder="Due ₹" title="Pre-app due ₹" style="width:72px;min-width:0;padding:6px 8px;border:1px solid var(--border);border-radius:8px;" />
           <button type="button" class="btn btn-sm btn-danger remove-flat-btn" title="Remove flat">✕</button>
         </div>
-        <div style="display:flex;gap:8px;">
-          <input class="sf-owner" type="text" value="${esc(f.owner_name || "")}" placeholder="Owner Name" style="flex:1;padding:6px 8px;border:1px solid var(--border);border-radius:8px;" />
-          <input class="sf-tenant" type="text" value="${esc(f.tenant_name || "")}" placeholder="Tenant Name" style="flex:1;padding:6px 8px;border:1px solid var(--border);border-radius:8px;" />
+        <div style="display:grid;grid-template-columns:1fr 1fr;gap:8px;">
+          <input class="sf-owner" type="text" value="${esc(f.owner_name || "")}" placeholder="Owner Name" style="width:100%;min-width:0;padding:6px 8px;border:1px solid var(--border);border-radius:8px;" />
+          <input class="sf-tenant" type="text" value="${esc(f.tenant_name || "")}" placeholder="Tenant Name" style="width:100%;min-width:0;padding:6px 8px;border:1px solid var(--border);border-radius:8px;" />
         </div>
       </div>
     `;
