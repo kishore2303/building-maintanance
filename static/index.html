@@ -1,0 +1,116 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+  <meta charset="UTF-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1.0, maximum-scale=1.0, user-scalable=no" />
+  <meta name="theme-color" content="#0f766e" />
+  <meta name="apple-mobile-web-app-capable" content="yes" />
+  <meta name="apple-mobile-web-app-status-bar-style" content="default" />
+  <title>FlatLedger — 12-Flat Maintenance</title>
+  <link rel="manifest" href="/manifest.json" />
+  <link rel="apple-touch-icon" href="/icon-192.png" />
+  <link rel="stylesheet" href="/styles.css" />
+</head>
+<body>
+  <div id="app" class="app-shell">
+    <!-- PASSCODE GATE -->
+    <section id="auth-screen" class="auth-screen">
+      <div class="auth-card">
+        <div class="brand-mark">🏢</div>
+        <h1 id="auth-building-name">Sunrise Residency</h1>
+        <p class="auth-subtitle">12-Flat Monthly Maintenance &amp; Ledger</p>
+
+        <form id="auth-form" class="auth-form">
+          <label for="pin-input" class="sr-only">Passcode</label>
+          <input
+            id="pin-input"
+            type="password"
+            inputmode="numeric"
+            maxlength="8"
+            placeholder="Enter Passcode"
+            autocomplete="off"
+            required
+          />
+          <button type="submit" class="btn btn-primary btn-block">Unlock</button>
+        </form>
+        <p id="auth-error" class="error-text hidden"></p>
+
+        <div id="demo-hint" class="demo-hint hidden">
+          <p class="hint-title">First-time default passcodes</p>
+          <div class="hint-pills">
+            <button type="button" class="pill-btn" data-pin="1111">Tenant: 1111</button>
+            <button type="button" class="pill-btn" data-pin="2222">Owner: 2222</button>
+            <button type="button" class="pill-btn" data-pin="9999">Admin: 9999</button>
+          </div>
+        </div>
+      </div>
+    </section>
+
+    <!-- MAIN APP -->
+    <section id="main-screen" class="main-screen hidden">
+      <header class="top-bar">
+        <div class="top-bar-left">
+          <h2 id="header-building-name" class="building-title">Sunrise Residency</h2>
+          <span id="role-badge" class="role-badge">Tenant</span>
+        </div>
+        <div class="top-bar-right">
+          <div class="month-picker">
+            <button id="prev-month-btn" class="icon-btn" title="Previous month" aria-label="Previous month">‹</button>
+            <span id="current-month-label" class="month-label">Dec 2026</span>
+            <button id="next-month-btn" class="icon-btn" title="Next month" aria-label="Next month">›</button>
+          </div>
+          <button id="logout-btn" class="icon-btn lock-btn" title="Switch Passcode" aria-label="Lock">🔒</button>
+        </div>
+      </header>
+
+      <!-- SETUP BANNER (Admin only, when setup_complete is false) -->
+      <div id="setup-banner" class="setup-banner hidden">
+        <div>
+          <strong>Day-1 Setup</strong>
+          <p>Set opening balances, flat names &amp; custom PINs.</p>
+        </div>
+        <button id="open-setup-btn" class="btn btn-sm btn-primary">Setup</button>
+      </div>
+
+      <main id="tab-content" class="tab-content"></main>
+
+      <!-- BOTTOM NAVIGATION -->
+      <nav class="bottom-nav">
+        <button class="nav-item active" data-tab="flats">
+          <span class="nav-icon">🏠</span>
+          <span class="nav-label">Flats</span>
+        </button>
+        <button class="nav-item" data-tab="expenses">
+          <span class="nav-icon">🧾</span>
+          <span class="nav-label">Expenses</span>
+        </button>
+        <button class="nav-item" data-tab="drives">
+          <span class="nav-icon">🎯</span>
+          <span class="nav-label">Drives</span>
+        </button>
+        <button id="nav-corpus" class="nav-item hidden" data-tab="corpus">
+          <span class="nav-icon">🏦</span>
+          <span class="nav-label">Corpus</span>
+        </button>
+      </nav>
+    </section>
+
+    <!-- BOTTOM SHEET MODAL -->
+    <div id="modal-backdrop" class="modal-backdrop hidden">
+      <div class="modal-sheet" role="dialog" aria-modal="true">
+        <div class="modal-handle"></div>
+        <div class="modal-header">
+          <h3 id="modal-title">Details</h3>
+          <button id="modal-close-btn" class="icon-btn" aria-label="Close">✕</button>
+        </div>
+        <div id="modal-body" class="modal-body"></div>
+      </div>
+    </div>
+
+    <!-- TOAST -->
+    <div id="toast" class="toast hidden"></div>
+  </div>
+
+  <script src="/app.js"></script>
+</body>
+</html>
