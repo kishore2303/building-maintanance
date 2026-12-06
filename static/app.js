@@ -1220,6 +1220,28 @@
           <label>Admin PIN</label>
           <input id="su-apin" type="text" value="${esc(settings.admin_pin)}" required />
         </div>
+        <div style="background:var(--surface-muted);border:1px solid var(--border);border-radius:10px;padding:10px;margin:8px 0 10px;">
+          <div style="font-size:12px;font-weight:700;margin-bottom:6px;">Generate Flats by Floor Layout</div>
+          <div style="display:grid;grid-template-columns:1fr 1fr 1fr auto;gap:6px;align-items:end;">
+            <div>
+              <label style="font-size:11px;color:var(--text-muted);display:block;margin-bottom:2px;">Floors</label>
+              <input id="gen-floors" type="number" min="1" max="20" value="4" style="width:100%;padding:6px 8px;border:1px solid var(--border);border-radius:8px;" />
+            </div>
+            <div>
+              <label style="font-size:11px;color:var(--text-muted);display:block;margin-bottom:2px;">Flats/Floor</label>
+              <input id="gen-per-floor" type="number" min="1" max="10" value="3" style="width:100%;padding:6px 8px;border:1px solid var(--border);border-radius:8px;" />
+            </div>
+            <div>
+              <label style="font-size:11px;color:var(--text-muted);display:block;margin-bottom:2px;">Start Floor</label>
+              <select id="gen-start-floor" style="width:100%;padding:6px 6px;border:1px solid var(--border);border-radius:8px;">
+                <option value="1" selected>1 (101..)</option>
+                <option value="0">0 (G01..)</option>
+              </select>
+            </div>
+            <button id="gen-flats-btn" type="button" class="btn btn-sm btn-secondary">Generate</button>
+          </div>
+        </div>
+
         <div style="display:flex;justify-content:space-between;align-items:center;margin:8px 0 6px;">
           <span style="font-size:13px;font-weight:700;">Flats (<span id="setup-flat-count">${flats.length}</span>)</span>
           <button id="add-flat-row-btn" type="button" class="btn btn-sm btn-secondary">+ Add Flat</button>
@@ -1229,6 +1251,8 @@
       </form>
       `
     );
+
+    let replaceFlats = false;
 
     const bindRemoveButtons = () => {
       document.querySelectorAll(".remove-flat-btn").forEach((btn) => {
@@ -1253,6 +1277,39 @@
       });
     };
     bindRemoveButtons();
+
+    $("gen-flats-btn").addEventListener("click", () => {
+      const floors = Math.max(1, Number($("gen-floors").value || 4));
+      const perFloor = Math.max(1, Number($("gen-per-floor").value || 3));
+      const startFloor = Number($("gen-start-floor").value || 1);
+      if (
+        document.querySelectorAll("[data-setup-flat]").length > 0 &&
+        !confirm(`Replace the current flat list with ${floors} floors × ${perFloor} flats (${floors * perFloor} total)?`)
+      ) {
+        return;
+      }
+      const generated = [];
+      for (let f = 0; f < floors; f++) {
+        const floorNum = startFloor + f;
+        const prefix = floorNum === 0 ? "G" : String(floorNum);
+        for (let u = 1; u <= perFloor; u++) {
+          const unit = String(u).padStart(2, "0");
+          generated.push({
+            id: 0,
+            flat_number: `${prefix}${unit}`,
+            occupancy_type: "rented",
+            opening_due_amount: 0,
+            owner_name: "",
+            tenant_name: "",
+          });
+        }
+      }
+      $("setup-flats-list").innerHTML = generated.map(renderFlatRow).join("");
+      $("setup-flat-count").textContent = generated.length;
+      replaceFlats = true;
+      bindRemoveButtons();
+      showToast(`Generated ${generated.length} flats — tap Save Building Setup to apply`);
+    });
 
     $("add-flat-row-btn").addEventListener("click", () => {
       const list = $("setup-flats-list");
@@ -1286,6 +1343,7 @@
             tenant_pin: $("su-tpin").value,
             owner_pin: $("su-opin").value,
             admin_pin: $("su-apin").value,
+            replace_flats: replaceFlats,
             flats: flatItems,
           }),
         });

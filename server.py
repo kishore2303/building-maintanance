@@ -28,15 +28,15 @@ DEFAULT_FLATS = [
     ("101", "rented", "Owner 101", "Tenant 101"),
     ("102", "owner", "Owner 102", ""),
     ("103", "rented", "Owner 103", "Tenant 103"),
-    ("104", "rented", "Owner 104", "Tenant 104"),
-    ("201", "owner", "Owner 201", ""),
-    ("202", "rented", "Owner 202", "Tenant 202"),
+    ("201", "rented", "Owner 201", "Tenant 201"),
+    ("202", "owner", "Owner 202", ""),
     ("203", "rented", "Owner 203", "Tenant 203"),
-    ("204", "owner", "Owner 204", ""),
     ("301", "rented", "Owner 301", "Tenant 301"),
     ("302", "owner", "Owner 302", ""),
     ("303", "rented", "Owner 303", "Tenant 303"),
-    ("304", "rented", "Owner 304", "Tenant 304"),
+    ("401", "owner", "Owner 401", ""),
+    ("402", "rented", "Owner 402", "Tenant 402"),
+    ("403", "rented", "Owner 403", "Tenant 403"),
 ]
 
 
@@ -950,25 +950,9 @@ class AppHandler(BaseHTTPRequestHandler):
                     str(body["admin_pin"]).strip(),
                 ),
             )
-            for idx, item in enumerate(body.get("flats", []), start=1):
-                if item.get("id"):
-                    cur.execute(
-                        """
-                        UPDATE flats
-                        SET flat_number = ?, occupancy_type = ?, owner_name = ?, tenant_name = ?, opening_due_amount = ?, sort_order = ?
-                        WHERE id = ?
-                        """,
-                        (
-                            item["flat_number"].strip(),
-                            item["occupancy_type"],
-                            item.get("owner_name", "").strip(),
-                            item.get("tenant_name", "").strip(),
-                            int(item.get("opening_due_amount", 0)),
-                            idx,
-                            int(item["id"]),
-                        ),
-                    )
-                else:
+            if body.get("replace_flats"):
+                cur.execute("DELETE FROM flats")
+                for idx, item in enumerate(body.get("flats", []), start=1):
                     cur.execute(
                         """
                         INSERT INTO flats (flat_number, occupancy_type, owner_name, tenant_name, opening_due_amount, sort_order)
@@ -983,6 +967,40 @@ class AppHandler(BaseHTTPRequestHandler):
                             idx,
                         ),
                     )
+            else:
+                for idx, item in enumerate(body.get("flats", []), start=1):
+                    if item.get("id"):
+                        cur.execute(
+                            """
+                            UPDATE flats
+                            SET flat_number = ?, occupancy_type = ?, owner_name = ?, tenant_name = ?, opening_due_amount = ?, sort_order = ?
+                            WHERE id = ?
+                            """,
+                            (
+                                item["flat_number"].strip(),
+                                item["occupancy_type"],
+                                item.get("owner_name", "").strip(),
+                                item.get("tenant_name", "").strip(),
+                                int(item.get("opening_due_amount", 0)),
+                                idx,
+                                int(item["id"]),
+                            ),
+                        )
+                    else:
+                        cur.execute(
+                            """
+                            INSERT INTO flats (flat_number, occupancy_type, owner_name, tenant_name, opening_due_amount, sort_order)
+                            VALUES (?, ?, ?, ?, ?, ?)
+                            """,
+                            (
+                                item["flat_number"].strip(),
+                                item["occupancy_type"],
+                                item.get("owner_name", "").strip(),
+                                item.get("tenant_name", "").strip(),
+                                int(item.get("opening_due_amount", 0)),
+                                idx,
+                            ),
+                        )
             conn.commit()
             conn.close()
             self._send_json(HTTPStatus.OK, {"ok": True})
