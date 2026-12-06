@@ -383,6 +383,43 @@
           .join("")
       : `<div class="empty-state">No payments recorded yet.</div>`;
 
+    const canEditFlat = isAdmin || state.role === "owner";
+    const editFlatHtml = canEditFlat
+      ? `
+        <details style="margin-bottom:14px;">
+          <summary style="cursor:pointer;font-size:13px;font-weight:600;color:var(--primary);">✏️ Edit Flat / Owner &amp; Tenant Names</summary>
+          <form id="edit-flat-form" style="margin-top:10px;">
+            <div class="form-group">
+              <label>Occupancy</label>
+              <select id="ef-occ">
+                <option value="rented" ${flat.occupancy_type === "rented" ? "selected" : ""}>Rented (Tenant pays)</option>
+                <option value="owner" ${flat.occupancy_type === "owner" ? "selected" : ""}>Owner-Occupied</option>
+              </select>
+            </div>
+            <div class="form-row">
+              <div class="form-group">
+                <label>Owner Name</label>
+                <input id="ef-owner" type="text" value="${esc(flat.owner_name)}" />
+              </div>
+              <div class="form-group">
+                <label>Tenant Name</label>
+                <input id="ef-tenant" type="text" value="${esc(flat.tenant_name)}" />
+              </div>
+            </div>
+            ${
+              isAdmin
+                ? `<div class="form-group">
+                    <label>Pre-App Opening Due (₹)</label>
+                    <input id="ef-due" type="number" min="0" value="${flat.opening_due_amount}" />
+                  </div>`
+                : ""
+            }
+            <button type="submit" class="btn btn-secondary btn-block">Update Flat</button>
+          </form>
+        </details>
+      `
+      : "";
+
     const adminControls = isAdmin
       ? `
         <div class="card" style="background:var(--surface-muted);box-shadow:none;border:1px solid var(--border);margin-bottom:12px;">
@@ -428,34 +465,7 @@
             <button type="submit" class="btn btn-primary btn-block">Save Payment</button>
           </form>
         </div>
-
-        <details style="margin-bottom:14px;">
-          <summary style="cursor:pointer;font-size:13px;font-weight:600;color:var(--primary);">✏️ Edit Flat / Tenant Details</summary>
-          <form id="edit-flat-form" style="margin-top:10px;">
-            <div class="form-group">
-              <label>Occupancy</label>
-              <select id="ef-occ">
-                <option value="rented" ${flat.occupancy_type === "rented" ? "selected" : ""}>Rented (Tenant pays)</option>
-                <option value="owner" ${flat.occupancy_type === "owner" ? "selected" : ""}>Owner-Occupied</option>
-              </select>
-            </div>
-            <div class="form-row">
-              <div class="form-group">
-                <label>Owner Name</label>
-                <input id="ef-owner" type="text" value="${esc(flat.owner_name)}" />
-              </div>
-              <div class="form-group">
-                <label>Tenant Name</label>
-                <input id="ef-tenant" type="text" value="${esc(flat.tenant_name)}" />
-              </div>
-            </div>
-            <div class="form-group">
-              <label>Pre-App Opening Due (₹)</label>
-              <input id="ef-due" type="number" min="0" value="${flat.opening_due_amount}" />
-            </div>
-            <button type="submit" class="btn btn-secondary btn-block">Update Flat</button>
-          </form>
-        </details>
+        ${editFlatHtml}
       `
       : `
         <div class="card" style="background:var(--surface-muted);box-shadow:none;border:1px solid var(--border);margin-bottom:12px;">
@@ -489,6 +499,7 @@
             <button type="submit" class="btn btn-primary btn-block">I Paid Maintenance</button>
           </form>
         </div>
+        ${editFlatHtml}
       `;
 
     openModal(
@@ -523,6 +534,31 @@
       <div class="list-stack">${historyHtml}</div>
       `
     );
+
+    if (canEditFlat) {
+      $("edit-flat-form").addEventListener("submit", async (e) => {
+        e.preventDefault();
+        const payload = {
+          occupancy_type: $("ef-occ").value,
+          owner_name: $("ef-owner").value,
+          tenant_name: $("ef-tenant").value,
+        };
+        if (isAdmin && $("ef-due")) {
+          payload.opening_due_amount = Number($("ef-due").value || 0);
+        }
+        try {
+          await api(`/api/flats/${flat.id}`, {
+            method: "PUT",
+            body: JSON.stringify(payload),
+          });
+          closeModal();
+          showToast("Flat updated!");
+          await loadState();
+        } catch (err) {
+          showToast(err.message);
+        }
+      });
+    }
 
     if (isAdmin) {
       const remBtn = $("copy-reminder-btn");
@@ -563,26 +599,6 @@
           });
           closeModal();
           showToast("Payment recorded!");
-          await loadState();
-        } catch (err) {
-          showToast(err.message);
-        }
-      });
-
-      $("edit-flat-form").addEventListener("submit", async (e) => {
-        e.preventDefault();
-        try {
-          await api(`/api/flats/${flat.id}`, {
-            method: "PUT",
-            body: JSON.stringify({
-              occupancy_type: $("ef-occ").value,
-              owner_name: $("ef-owner").value,
-              tenant_name: $("ef-tenant").value,
-              opening_due_amount: Number($("ef-due").value || 0),
-            }),
-          });
-          closeModal();
-          showToast("Flat updated!");
           await loadState();
         } catch (err) {
           showToast(err.message);

@@ -1052,10 +1052,21 @@ class AppHandler(BaseHTTPRequestHandler):
             return
 
         if path.startswith("/api/flats/"):
-            if not self._require_role(("admin",)):
+            role = self._require_role(("owner", "admin"))
+            if not role:
                 return
             flat_id = int(path.split("/")[3])
             conn = get_db()
+            existing = conn.execute("SELECT opening_due_amount FROM flats WHERE id = ?", (flat_id,)).fetchone()
+            if not existing:
+                conn.close()
+                self._send_json(HTTPStatus.NOT_FOUND, {"error": "Flat not found"})
+                return
+            opening_due = (
+                int(body.get("opening_due_amount", existing["opening_due_amount"]))
+                if role == "admin"
+                else existing["opening_due_amount"]
+            )
             conn.execute(
                 """
                 UPDATE flats
@@ -1066,7 +1077,7 @@ class AppHandler(BaseHTTPRequestHandler):
                     body["occupancy_type"],
                     body.get("owner_name", "").strip(),
                     body.get("tenant_name", "").strip(),
-                    int(body.get("opening_due_amount", 0)),
+                    opening_due,
                     flat_id,
                 ),
             )
