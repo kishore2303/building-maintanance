@@ -5,21 +5,33 @@
     viewMonth: "",
     activeTab: "flats",
     data: null,
+    lastSyncedAt: "",
   };
 
-  const EXPENSE_CATEGORIES = [
-    "Watchman",
-    "Water Tanker",
-    "Electricity",
-    "Cleaning",
-    "Lift / Motor",
-    "Plumbing",
-    "Other",
-  ];
+  const CATEGORY_ICONS = {
+    Watchman: "👮",
+    "Water Tanker": "🚰",
+    Electricity: "⚡",
+    Cleaning: "🧹",
+    "Lift / Motor": "🛗",
+    Plumbing: "🔧",
+    Other: "🧾",
+  };
+
+  const EXPENSE_CATEGORIES = Object.keys(CATEGORY_ICONS);
+  const catIcon = (cat) => CATEGORY_ICONS[cat] || "🧾";
 
   // Helpers
   const $ = (id) => document.getElementById(id);
   const fmtINR = (n) => "₹" + Number(n || 0).toLocaleString("en-IN");
+
+  function setLoading(show, text = "Connecting to building ledger...") {
+    const el = $("loading-overlay");
+    if (!el) return;
+    const label = el.querySelector(".loading-text");
+    if (label) label.textContent = text;
+    el.classList.toggle("hidden", !show);
+  }
 
   function fmtMonth(ym) {
     if (!ym) return "";
@@ -83,6 +95,7 @@
 
   // Initialization
   async function init() {
+    setLoading(true, "Waking up building ledger...");
     try {
       const info = await api("/api/public-info");
       $("auth-building-name").textContent = info.building_name;
@@ -92,23 +105,31 @@
     } catch (_) {}
 
     if (state.token) {
-      await loadState();
+      await loadState(true);
     }
+    setLoading(false);
   }
 
   async function loadState(silent = false) {
+    if (!silent) setLoading(true, "Syncing latest ledger...");
     try {
       const q = state.viewMonth ? `?month=${encodeURIComponent(state.viewMonth)}` : "";
       const data = await api(`/api/state${q}`);
       state.data = data;
       state.role = data.role;
       state.viewMonth = data.view_month;
+      state.lastSyncedAt = new Date().toLocaleTimeString("en-IN", {
+        hour: "2-digit",
+        minute: "2-digit",
+      });
       $("auth-screen").classList.add("hidden");
       $("main-screen").classList.remove("hidden");
       renderShell();
       renderActiveTab();
     } catch (err) {
       if (!silent) showToast(err.message);
+    } finally {
+      if (!silent) setLoading(false);
     }
   }
 
@@ -158,7 +179,7 @@
       .map((f) => {
         const fee = settings.monthly_fee || 1500;
         let cls = "paid";
-        let statusText = "Paid";
+        let statusText = "✓ Paid";
         if (f.total_due > 0 && f.pending_claim_amount > 0) {
           cls = "pending";
           statusText = `Pending ${fmtINR(f.pending_claim_amount)}`;
@@ -254,7 +275,10 @@
       <div class="card">
         <div class="card-header">
           <h3 class="card-title">12 Flats (${paidCount}/12 Clear)</h3>
-          <button id="share-whatsapp-btn" class="btn btn-sm btn-secondary">📤 Share Summary</button>
+          <div style="display:flex;align-items:center;gap:6px;">
+            <button id="sync-now-btn" class="sync-pill" title="Tap to refresh">↻ ${esc(state.lastSyncedAt || "Sync")}</button>
+            <button id="share-whatsapp-btn" class="btn btn-sm btn-secondary">📤 Share</button>
+          </div>
         </div>
         <div class="flat-grid">${tilesHtml}</div>
       </div>
@@ -268,6 +292,7 @@
     });
 
     $("share-whatsapp-btn").addEventListener("click", shareWhatsAppSummary);
+    $("sync-now-btn").addEventListener("click", () => loadState(false));
 
     container.querySelectorAll(".approve-claim-btn").forEach((btn) => {
       btn.addEventListener("click", async () => {
@@ -485,8 +510,9 @@
 
       ${
         unpaidList.length
-          ? `<div style="background:var(--amber-bg);border:1px solid var(--amber-border);border-radius:10px;padding:8px 10px;font-size:12px;margin-bottom:12px;">
-              <strong>Pending:</strong> ${unpaidList.map(esc).join(" • ")}
+          ? `<div style="background:var(--amber-bg);border:1px solid var(--amber-border);border-radius:10px;padding:8px 10px;font-size:12px;margin-bottom:12px;display:flex;justify-content:space-between;align-items:center;gap:8px;">
+              <div><strong>Pending:</strong> ${unpaidList.map(esc).join(" • ")}</div>
+              ${isAdmin ? `<button id="copy-reminder-btn" type="button" class="btn btn-sm btn-secondary" style="flex-shrink:0;">💬 Remind</button>` : ""}
             </div>`
           : ""
       }
@@ -499,6 +525,23 @@
     );
 
     if (isAdmin) {
+      const remBtn = $("copy-reminder-btn");
+      if (remBtn) {
+        remBtn.addEventListener("click", async () => {
+          const personName =
+            flat.occupancy_type === "rented"
+              ? flat.tenant_name || "Resident"
+              : flat.owner_name || "Owner";
+          const msg = `Hi ${personName}, gentle reminder that ${fmtINR(flat.total_due)} maintenance for Flat ${flat.flat_number} (${state.data.settings.building_name}) is pending (${unpaidList.join(", ")}). Please pay and mark it in the app.`;
+          try {
+            await navigator.clipboard.writeText(msg);
+            showToast("Reminder copied for WhatsApp!");
+          } catch (_) {
+            showToast(msg);
+          }
+        });
+      }
+
       document.querySelectorAll(".quick-amt").forEach((btn) => {
         btn.addEventListener("click", () => {
           $("pay-amt").value = btn.dataset.amt;
@@ -593,13 +636,21 @@
           .map(
             (e) => `
           <div class="list-item">
-            <div class="list-item-main">
-              <span class="list-item-title">${esc(e.category)}</span>
-              <span class="list-item-sub">${esc(e.expense_date)}${e.description ? ` • ${esc(e.description)}` : ""}</span>
+            <div style="display:flex;align-items:center;gap:10px;min-width:0;">
+              <span class="cat-icon">${catIcon(e.category)}</span>
+              <div class="list-item-main">
+                <span class="list-item-title">${esc(e.category)}</span>
+                <span class="list-item-sub">${esc(e.expense_date)}${e.description ? ` • ${esc(e.description)}` : ""}</span>
+              </div>
             </div>
             <div class="list-item-right">
               <span class="amount-neg">−${fmtINR(e.amount)}</span>
-              ${isAdmin ? `<button class="btn btn-sm btn-danger del-exp-btn" data-eid="${e.id}">✕</button>` : ""}
+              ${
+                isAdmin
+                  ? `<button class="btn btn-sm btn-secondary edit-exp-btn" data-eid="${e.id}" title="Edit">✏️</button>
+                     <button class="btn btn-sm btn-danger del-exp-btn" data-eid="${e.id}" title="Delete">✕</button>`
+                  : ""
+              }
             </div>
           </div>
         `
@@ -622,6 +673,12 @@
 
     if (isAdmin) {
       $("add-exp-btn").addEventListener("click", () => openAddExpenseModal("monthly"));
+      container.querySelectorAll(".edit-exp-btn").forEach((btn) => {
+        btn.addEventListener("click", () => {
+          const exp = monthly_expenses.find((x) => x.id === Number(btn.dataset.eid));
+          if (exp) openAddExpenseModal("monthly", exp);
+        });
+      });
       container.querySelectorAll(".del-exp-btn").forEach((btn) => {
         btn.addEventListener("click", async () => {
           if (!confirm("Delete this expense?")) return;
@@ -637,35 +694,42 @@
     }
   }
 
-  function openAddExpenseModal(fund) {
+  function openAddExpenseModal(fund, existing = null) {
+    const initialCat = existing ? existing.category : EXPENSE_CATEGORIES[0];
     const chips = EXPENSE_CATEGORIES.map(
-      (c, i) => `<button type="button" class="chip exp-cat-chip ${i === 0 ? "active" : ""}" data-cat="${c}">${c}</button>`
+      (c) => `<button type="button" class="chip exp-cat-chip ${c === initialCat ? "active" : ""}" data-cat="${c}">${catIcon(c)} ${c}</button>`
     ).join("");
 
+    const modalTitle = existing
+      ? "Edit Expense"
+      : fund === "corpus"
+      ? "Add Corpus Expense"
+      : "Add Monthly Expense";
+
     openModal(
-      fund === "corpus" ? "Add Corpus Expense" : "Add Monthly Expense",
+      modalTitle,
       `
       <form id="exp-form">
         <div class="form-group">
           <label>Category</label>
           <div class="chip-row">${chips}</div>
-          <input id="exp-cat" type="hidden" value="${EXPENSE_CATEGORIES[0]}" />
+          <input id="exp-cat" type="hidden" value="${esc(initialCat)}" />
         </div>
         <div class="form-row">
           <div class="form-group">
             <label>Amount (₹)</label>
-            <input id="exp-amt" type="number" min="1" placeholder="1200" required />
+            <input id="exp-amt" type="number" min="1" placeholder="1200" value="${existing ? existing.amount : ""}" required />
           </div>
           <div class="form-group">
             <label>Date</label>
-            <input id="exp-date" type="date" value="${new Date().toISOString().slice(0, 10)}" required />
+            <input id="exp-date" type="date" value="${existing ? esc(existing.expense_date) : new Date().toISOString().slice(0, 10)}" required />
           </div>
         </div>
         <div class="form-group">
           <label>Note / Vendor (optional)</label>
-          <input id="exp-desc" type="text" placeholder="e.g. 2 water tankers" />
+          <input id="exp-desc" type="text" placeholder="e.g. 2 water tankers" value="${existing ? esc(existing.description) : ""}" />
         </div>
-        <button type="submit" class="btn btn-primary btn-block">Save Expense</button>
+        <button type="submit" class="btn btn-primary btn-block">${existing ? "Update Expense" : "Save Expense"}</button>
       </form>
       `
     );
@@ -681,18 +745,32 @@
     $("exp-form").addEventListener("submit", async (e) => {
       e.preventDefault();
       try {
-        await api("/api/expenses", {
-          method: "POST",
-          body: JSON.stringify({
-            fund,
-            category: $("exp-cat").value,
-            amount: Number($("exp-amt").value),
-            expense_date: $("exp-date").value,
-            description: $("exp-desc").value,
-          }),
-        });
-        closeModal();
-        showToast("Expense saved!");
+        if (existing) {
+          await api(`/api/expenses/${existing.id}`, {
+            method: "PUT",
+            body: JSON.stringify({
+              category: $("exp-cat").value,
+              amount: Number($("exp-amt").value),
+              expense_date: $("exp-date").value,
+              description: $("exp-desc").value,
+            }),
+          });
+          closeModal();
+          showToast("Expense updated!");
+        } else {
+          await api("/api/expenses", {
+            method: "POST",
+            body: JSON.stringify({
+              fund,
+              category: $("exp-cat").value,
+              amount: Number($("exp-amt").value),
+              expense_date: $("exp-date").value,
+              description: $("exp-desc").value,
+            }),
+          });
+          closeModal();
+          showToast("Expense saved!");
+        }
         await loadState();
       } catch (err) {
         showToast(err.message);
@@ -1190,6 +1268,9 @@
     e.preventDefault();
     const pin = $("pin-input").value.trim();
     $("auth-error").classList.add("hidden");
+    const btn = $("unlock-btn");
+    if (btn) btn.disabled = true;
+    setLoading(true, "Unlocking building ledger...");
     try {
       const res = await api("/api/auth", {
         method: "POST",
@@ -1199,10 +1280,13 @@
       state.role = res.role;
       sessionStorage.setItem("fl_token", res.token);
       sessionStorage.setItem("fl_role", res.role);
-      await loadState();
+      await loadState(true);
     } catch (err) {
       $("auth-error").textContent = err.message;
       $("auth-error").classList.remove("hidden");
+    } finally {
+      setLoading(false);
+      if (btn) btn.disabled = false;
     }
   });
 

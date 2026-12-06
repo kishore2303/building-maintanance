@@ -1007,6 +1007,32 @@ class AppHandler(BaseHTTPRequestHandler):
             self._send_json(HTTPStatus.OK, {"ok": True})
             return
 
+        if path.startswith("/api/expenses/"):
+            if not self._require_role(("admin",)):
+                return
+            eid = int(path.split("/")[3])
+            amount = int(body["amount"])
+            category = body.get("category", "Other").strip() or "Other"
+            description = body.get("description", "").strip()
+            expense_date = body.get("expense_date") or date.today().isoformat()
+            month = body.get("month") or expense_date[:7]
+            if amount <= 0:
+                self._send_json(HTTPStatus.BAD_REQUEST, {"error": "Amount must be > 0"})
+                return
+            conn = get_db()
+            conn.execute(
+                """
+                UPDATE expenses
+                SET month = ?, category = ?, amount = ?, description = ?, expense_date = ?
+                WHERE id = ?
+                """,
+                (month, category, amount, description, expense_date, eid),
+            )
+            conn.commit()
+            conn.close()
+            self._send_json(HTTPStatus.OK, {"ok": True})
+            return
+
         if path == "/api/settings/pins":
             if not self._require_role(("admin",)):
                 return

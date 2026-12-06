@@ -30,7 +30,7 @@
             autocomplete="off"
             required
           />
-          <button type="submit" class="btn btn-primary btn-block">Unlock</button>
+          <button id="unlock-btn" type="submit" class="btn btn-primary btn-block">Unlock</button>
         </form>
         <p id="auth-error" class="error-text hidden"></p>
 
@@ -112,6 +112,12 @@
 
     <!-- TOAST -->
     <div id="toast" class="toast hidden"></div>
+
+    <!-- WAKE-UP LOADING OVERLAY -->
+    <div id="loading-overlay" class="loading-overlay hidden">
+      <div class="spinner"></div>
+      <div class="loading-text">Connecting to building ledger...</div>
+    </div>
   </div>
 
   <script src="/app.js"></script>
